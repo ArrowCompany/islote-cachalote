@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Vista previa - Camino</title>
+<style>
+  body { font-family: sans-serif; background: #2e7d32; color: #fff; padding: 20px; }
+  .row { display: flex; gap: 40px; align-items: center; margin: 20px 0; }
+  .card { background: #1b1b2e; padding: 20px; border-radius: 12px; text-align: center; }
+  svg { background: #3a3a3a; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Vista previa - Pieza Camino</h1>
+<p>Hexágono de referencia (gris) para comparar tamaño.</p>
+
+<div class="row">
+  <div class="card">
+    <h3>Actual (len=22, rx=2)</h3>
+    <svg viewBox="-20 -15 40 30" width="240" height="180">
+      <polygon points="0,-12 10.4,-6 10.4,6 0,12 -10.4,6 -10.4,-6" fill="#555" stroke="#fff" strokeWidth="0.5"/>
+      <rect x="-11" y="-4.5" width="22" height="9" rx="2" fill="#d62828" stroke="#000" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+    </svg>
+  </div>
+  <div class="card">
+    <h3>Opción A: más corto y delgado (len=16, height=6)</h3>
+    <svg viewBox="-20 -15 40 30" width="240" height="180">
+      <polygon points="0,-12 10.4,-6 10.4,6 0,12 -10.4,6 -10.4,-6" fill="#555" stroke="#fff" strokeWidth="0.5"/>
+      <rect x="-8" y="-3" width="16" height="6" rx="1.5" fill="#d62828" stroke="#000" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+    </svg>
+  </div>
+  <div class="card">
+    <h3>Opción B: rectángulo recto sin redondeo (len=18, height=7, rx=0)</h3>
+    <svg viewBox="-20 -15 40 30" width="240" height="180">
+      <polygon points="0,-12 10.4,-6 10.4,6 0,12 -10.4,6 -10.4,-6" fill="#555" stroke="#fff" strokeWidth="0.5"/>
+      <rect x="-9" y="-3.5" width="18" height="7" rx="0" fill="#d62828" stroke="#000" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

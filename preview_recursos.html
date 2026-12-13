@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Vista previa - Recursos juntos</title>
+<style>
+  body { font-family: sans-serif; background: #1b1b2e; color: #fff; padding: 20px; }
+  .bar { display: flex; align-items: center; padding: 8px; background: #333; border-radius: 8px; margin: 12px 0; }
+  .opt { margin: 8px 0; }
+  .rec { display: flex; align-items: center; gap: 4px; border-left: 2px solid rgba(255,255,255,0.55); padding: 0 6px; }
+  .rec:first-child { border-left: 0; }
+  .rec b { font-size: 24px; }
+  .icon { width: 28px; height: 28px; background: #888; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Vista previa - Espaciado de recursos</h1>
+
+<div class="opt">
+  <h3>Opción 1: flex-start con gap 4px (sin space-around)</h3>
+  <div class="bar" style="justify-content: flex-start; gap: 4px;">
+    <div class="rec"><div class="icon"></div><b>3</b></div>
+    <div class="rec"><div class="icon"></div><b>5</b></div>
+    <div class="rec"><div class="icon"></div><b>2</b></div>
+    <div class="rec"><div class="icon"></div><b>4</b></div>
+    <div class="rec"><div class="icon"></div><b>1</b></div>
+  </div>
+</div>
+
+<div class="opt">
+  <h3>Opción 2: flex-start con gap 0px (muy juntos)</h3>
+  <div class="bar" style="justify-content: flex-start; gap: 0px;">
+    <div class="rec" style="gap:2px"><div class="icon"></div><b>3</b></div>
+    <div class="rec" style="gap:2px"><div class="icon"></div><b>5</b></div>
+    <div class="rec" style="gap:2px"><div class="icon"></div><b>2</b></div>
+    <div class="rec" style="gap:2px"><div class="icon"></div><b>4</b></div>
+    <div class="rec" style="gap:2px"><div class="icon"></div><b>1</b></div>
+  </div>
+</div>
+
+<div class="opt">
+  <h3>Opción 3: centrado con gap 8px</h3>
+  <div class="bar" style="justify-content: center; gap: 8px;">
+    <div class="rec"><div class="icon"></div><b>3</b></div>
+    <div class="rec"><div class="icon"></div><b>5</b></div>
+    <div class="rec"><div class="icon"></div><b>2</b></div>
+    <div class="rec"><div class="icon"></div><b>4</b></div>
+    <div class="rec"><div class="icon"></div><b>1</b></div>
+  </div>
+</div>
+</body>
+</html>
