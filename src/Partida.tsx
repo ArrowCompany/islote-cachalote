@@ -388,6 +388,17 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
     }
     return ultimaManoRef.current;
   }, [sala.manos, uid]);
+  // Mano que se muestra en pantalla: durante la tirada se retiene hasta que llegan las cartas voladoras
+  const retenerManoRef = useRef(false);
+  if (tirada !== tiradaVista.current) retenerManoRef.current = true;
+  const [manoVista, setManoVista] = useState<Recursos>(manoReal);
+  useEffect(() => {
+    if (!retenerManoRef.current) setManoVista(manoReal);
+  }, [manoReal]);
+  const liberarMano = () => {
+    retenerManoRef.current = false;
+    setManoVista(ultimaManoRef.current);
+  };
   const [historial, setHistorial] = useState<string[]>([]);
   useEffect(() => {
     if (juego?.aviso) {
@@ -421,6 +432,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
         if (suma === 7 || !juego || !geo || !partida) {
           setBloqueadoAnim(false);
           animandoRoll.current = false;
+          liberarMano();
           return;
         }
 
@@ -452,6 +464,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
         if (producciones.length === 0 || misProducciones.length === 0) {
           setBloqueadoAnim(false);
           animandoRoll.current = false;
+          liberarMano();
           return;
         }
 
@@ -468,6 +481,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
           await volarCarta({ recurso: prod.recurso, origen: hexEl, destino: destEl, conSubida: true, prod });
 
           // Al llegar: pop visual
+          if (prod.uid === uid) setManoVista((m) => ({ ...m, [prod.recurso]: (m[prod.recurso as Recurso] ?? 0) + 1 }));
           setPopRecurso(prod.recurso);
           window.setTimeout(() => setPopRecurso(null), 400);
         });
@@ -486,9 +500,11 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
         }
         setBloqueadoAnim(false);
         animandoRoll.current = false;
+          liberarMano();
       } catch {
         setBloqueadoAnim(false);
         animandoRoll.current = false;
+          liberarMano();
       }
     };
 
@@ -497,6 +513,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
     return () => {
       window.clearInterval(intervalo);
       animandoRoll.current = false;
+          liberarMano();
     };
   }, [tirada]);
 
@@ -1593,7 +1610,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
           {RECURSOS.map((r) => (
             <div key={r} className="rec" title={NOMBRE_RECURSO[r]} data-jugador={uid} data-recurso={r}>
               <IconoRecurso tipo={r} />
-              <b className={popRecurso === r ? 'pop-num' : ''}>{manoReal[r]}</b>
+              <b className={popRecurso === r ? 'pop-num' : ''}>{manoVista[r]}</b>
             </div>
           ))}
         </div>
