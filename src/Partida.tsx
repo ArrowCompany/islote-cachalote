@@ -1208,7 +1208,7 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
           </div>
           {juego.avisos?.[uid] ? <div className="aviso-fuerte">⚠️ {juego.avisos[uid]}</div> : null}
           {soyBot ? <div className="aviso">🤖 Estás siendo reemplazado por un bot porque dejaste pasar el tiempo.</div> : null}
-          {!rodando && juego.aviso ? <div className="aviso">{juego.aviso}</div> : null}
+          {juego.aviso ? <div className="aviso" style={rodando ? { visibility: 'hidden' } : undefined}>{juego.aviso}</div> : null}
         </div>
 
         <button className="salir flot-der" onClick={onSalir}>Salir</button>
@@ -1575,8 +1575,8 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
             <Dado valor={valores[1]} rodando={rodando} />
           </div>
           <div className="acciones">
-            {!rodando && juego.dados && (
-              <div className="suma">
+            {juego.dados && (
+              <div className="suma" style={rodando ? { visibility: 'hidden' } : undefined}>
                 {juego.quien ? nombreDe(juego.quien) + ' sacó ' : 'Salió '}{suma}{suma === 7 && !enOrden ? ' 🐋' : ''}
               </div>
             )}

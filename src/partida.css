@@ -54,6 +54,8 @@
 .dado .p { border-radius: 50%; }
 .dado .p.on { background: #3b2a14; }
 .dado.rodando { animation: girar 0.45s linear infinite; }
+.dado { flex: none; }
+.pie-izq { min-height: 66px; }
 @keyframes girar { from { transform: rotate(0deg) scale(1.1); } 50% { transform: rotate(180deg) scale(0.95); } to { transform: rotate(360deg) scale(1.1); } }
 .acciones { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .acciones .suma { font-weight: 700; font-size: 15px; }
