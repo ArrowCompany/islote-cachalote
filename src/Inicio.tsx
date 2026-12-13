@@ -293,6 +293,12 @@ export default function Inicio() {
               <button className={mapaElegido === 'catan' ? 'on' : ''} disabled={!esAnfitrion} onClick={() => cambiarCfg({ mapa: 'catan' })}>🏝️ Mapa tipo Catan</button>
             </div>
             <small>{mapaElegido === 'cachalote' ? 'La isla tiene forma de cachalote.' : 'La isla tiene la forma clásica del Catan.'} En los dos, los hexágonos, los números y los puertos cambian al azar en cada partida.</small>
+            <span className="etq">Dados</span>
+            <div className="grupo">
+              <button className={cfg.dados !== 'parejo' ? 'on' : ''} disabled={!esAnfitrion} onClick={() => cambiarCfg({ dados: 'probabilidad' })}>🎲 Probabilidad</button>
+              <button className={cfg.dados === 'parejo' ? 'on' : ''} disabled={!esAnfitrion} onClick={() => cambiarCfg({ dados: 'parejo' })}>🔀 Aleatorio sin rachas</button>
+            </div>
+            <small>{cfg.dados === 'parejo' ? 'Todos los números del 2 al 12 pueden salir con la misma frecuencia, sin rachas raras (no se repite el mismo muchas veces seguidas).' : 'Dos dados reales: el 7 es el más probable y el 2 y el 12 los menos probables.'}</small>
             <span className="etq">Chat de grupo</span>
             <div className="grupo">
               <button className={cfg.chat ? 'on' : ''} disabled={!esAnfitrion} onClick={() => cambiarCfg({ chat: true })}>Con chat</button>

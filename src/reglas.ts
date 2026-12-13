@@ -40,6 +40,7 @@ export type EstadoJuego = {
   inicioTurno: number;
   tirada: number;
   dados?: [number, number];
+  bolsa?: number[];
   quien?: string;
   aviso?: string;
   stats: Record<string, Estadisticas>;
@@ -74,7 +75,10 @@ export type EstadoJuego = {
   ultimaAusencia?: { uid: string; ronda: number };
 };
 
+export type ModoDados = 'probabilidad' | 'parejo';
+
 export type SalaJuego = {
+  config?: { dados?: ModoDados };
   partida?: { modo: Modo; semilla: number };
   juego?: EstadoJuego;
   manos?: Record<string, Recursos>;
@@ -89,6 +93,43 @@ export const esBotEn = (s: SalaJuego, uid: string): boolean => uid.startsWith('b
 type Dado = () => number;
 type Azar = () => number;
 export const dadoAzar: Dado = () => 1 + Math.floor(Math.random() * 6);
+
+function barajar<T>(lista: T[]): T[] {
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    [a[i], a[k]] = [a[k], a[i]];
+  }
+  return a;
+}
+
+/**
+ * Tirada principal de la partida.
+ * - 'probabilidad' (por defecto): dos dados independientes, la suma sigue la campana (el 7 es el más probable).
+ * - 'parejo': aleatorio sin patrón de campana, pero sin rachas raras. Se reparte de una bolsa barajada con
+ *   dos copias de cada suma (2 a 12); cuando se vacía se baraja otra, sin repetir la última suma al empezar.
+ */
+function sacarDados(s: SalaJuego, j: EstadoJuego, dado: Dado): [number, number] {
+  if (s.config?.dados !== 'parejo') return [dado(), dado()];
+  let bolsa = j.bolsa ?? [];
+  if (bolsa.length === 0) {
+    const sumas: number[] = [];
+    for (let n = 2; n <= 12; n++) sumas.push(n, n);
+    bolsa = barajar(sumas);
+    const anterior = j.dados ? j.dados[0] + j.dados[1] : 0;
+    if (bolsa[bolsa.length - 1] === anterior) {
+      // hay dos copias de cada suma: busca una distinta a la anterior para que no repita
+      const k = bolsa.findIndex((n) => n !== anterior);
+      [bolsa[k], bolsa[bolsa.length - 1]] = [bolsa[bolsa.length - 1], bolsa[k]];
+    }
+  }
+  const suma = bolsa.pop() as number;
+  j.bolsa = bolsa;
+  const min = Math.max(1, suma - 6);
+  const max = Math.min(6, suma - 1);
+  const a = min + Math.floor(Math.random() * (max - min + 1));
+  return [a, suma - a];
+}
 
 export function crearMazo(jugadores: number, azar: Azar = Math.random): TipoCarta[] {
   const grande = jugadores >= 5;
@@ -917,7 +958,7 @@ function colocarAlAzar(ctx: Contexto, ahora: number, azar: Azar) {
 
 function tirarYRepartir(ctx: Contexto, dado: Dado, ahora: number) {
   const { s, j } = ctx;
-  const d: [number, number] = [dado(), dado()];
+  const d = sacarDados(s, j, dado);
   j.dados = d;
   j.quien = jugadorActual(j);
   j.tirada += 1;

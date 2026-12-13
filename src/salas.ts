@@ -5,7 +5,7 @@ import { auth, db } from './firebase';
 import { crearEstadoJuego } from './turnos';
 import type { EstadoJuego, Recursos } from './turnos';
 import { manoVacia, revisarUltimoHumano } from './reglas';
-import type { CartaDes } from './reglas';
+import type { CartaDes, ModoDados } from './reglas';
 import { mapaDe } from './tablero';
 import type { Modo } from './tablero';
 
@@ -20,7 +20,7 @@ export const COLORES: { id: string; nombre: string; hex: string }[] = [
   { id: 'naranja', nombre: 'Naranja', hex: '#f77f00' },
 ];
 
-export type Config = { mapa: 'cachalote' | 'catan'; chat: boolean; reloj: 40 | 60 | 90; cuentaRanking?: boolean };
+export type Config = { mapa: 'cachalote' | 'catan'; chat: boolean; reloj: 40 | 60 | 90; cuentaRanking?: boolean; dados?: ModoDados };
 export type Partida = { modo: Modo; semilla: number };
 export type Jugador = { nombre: string; color: string; listo: boolean; orden: number; conectado?: boolean; bot?: boolean };
 export type MensajeChat = { uid: string; nombre: string; texto: string; ts: number };
