@@ -1,5 +1,5 @@
 import { get, onDisconnect, onValue, push, ref, runTransaction, set, update } from 'firebase/database';
-import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { auth, db } from './firebase';
 import { crearEstadoJuego } from './turnos';
@@ -70,16 +70,46 @@ export async function agregarBots(codigo: string, cantidad: number): Promise<str
   return uids;
 }
 
-export function iniciarSesion(): Promise<User> {
-  return new Promise((resolve, reject) => {
-    const off = onAuthStateChanged(auth, (u) => {
-      if (u) {
-        off();
-        resolve(u);
-      }
-    });
-    signInAnonymously(auth).catch(reject);
-  });
+/** Cuenta con correo y clave (como Overdrive). El nombre y el color viven en perfiles/{uid}. */
+export type Perfil = { nombre: string; color: string };
+
+export function escucharSesion(cb: (u: User | null) => void) {
+  return onAuthStateChanged(auth, cb);
+}
+export const entrarConCorreo = (correo: string, clave: string) => signInWithEmailAndPassword(auth, correo.trim(), clave);
+export const crearCuenta = (correo: string, clave: string) => createUserWithEmailAndPassword(auth, correo.trim(), clave);
+export const recuperarClave = (correo: string) => sendPasswordResetEmail(auth, correo.trim());
+export const cerrarSesion = () => signOut(auth);
+
+export async function leerPerfil(uid: string): Promise<Perfil | null> {
+  const snap = await get(ref(db, 'perfiles/' + uid));
+  return snap.exists() ? (snap.val() as Perfil) : null;
+}
+export function guardarPerfil(uid: string, perfil: Perfil) {
+  return set(ref(db, 'perfiles/' + uid), perfil);
+}
+
+/** Traduce los errores de Firebase a mensajes claros en español. */
+export function textoError(e: unknown): string {
+  const cod = String((e as { code?: string })?.code ?? '');
+  const tabla: Record<string, string> = {
+    'auth/invalid-email': 'Ese correo no es válido.',
+    'auth/email-already-in-use': 'Ese correo ya tiene cuenta. Toca «Ya tengo cuenta».',
+    'auth/weak-password': 'La clave debe tener al menos 6 caracteres.',
+    'auth/invalid-credential': 'Correo o clave incorrectos.',
+    'auth/wrong-password': 'Correo o clave incorrectos.',
+    'auth/user-not-found': 'Correo o clave incorrectos.',
+    'auth/missing-password': 'Escribe tu clave.',
+    'auth/too-many-requests': 'Demasiados intentos. Espera un momento y vuelve a probar.',
+    'auth/network-request-failed': 'Sin conexión. Revisa tu internet.',
+    'auth/operation-not-allowed': 'Falta habilitar «Correo electrónico/contraseña» en Firebase (Authentication > Método de acceso).',
+    'auth/unauthorized-domain': 'Falta autorizar este dominio en Firebase (Authentication > Configuración > Dominios autorizados).',
+    'PERMISSION_DENIED': 'Firebase no deja guardar tu perfil: falta publicar las reglas nuevas de la base de datos (nodo perfiles).',
+  };
+  if (tabla[cod]) return tabla[cod];
+  const msg = e instanceof Error ? e.message : '';
+  if (/permission[_ ]denied/i.test(msg)) return tabla['PERMISSION_DENIED'];
+  return msg || 'Algo salió mal, intenta otra vez';
 }
 
 const nuevoCodigo = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -118,11 +148,16 @@ export async function unirseSala(codigo: string, uid: string, nombre: string, co
         error = 'La sala está llena (6 jugadores)';
         return;
       }
-      if (Object.values(js).some((j) => j.color === color)) {
-        error = 'Ese color ya está ocupado, elige otro';
-        return;
+      let miColor = color;
+      if (Object.values(js).some((j) => j.color === miColor)) {
+        const libre = COLORES.find((c) => !Object.values(js).some((j) => j.color === c.id));
+        if (!libre) {
+          error = 'No quedan colores libres en la sala';
+          return;
+        }
+        miColor = libre.id;
       }
-      js[uid] = { nombre, color, listo: false, orden: Object.keys(js).length };
+      js[uid] = { nombre, color: miColor, listo: false, orden: Object.keys(js).length };
     }
     s.jugadores = js;
     return s;

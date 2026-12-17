@@ -11,6 +11,12 @@ import './juego.css';
 type Punto = { x: number; y: number };
 type Props = { modo?: Modo; semilla?: number; overlay?: ReactNode; fondo?: ReactNode; sinBallena?: boolean; flotante?: boolean; mesa?: boolean; piezas?: PiezasVista | null; controlRef?: React.MutableRefObject<Control3D | null>; dados?: [number, number] | null; evento3d?: { id: number; dados: [number, number]; cartas: CartaVuelo[] } | null };
 const INICIO = { x: 0, y: 0, k: 1 };
+// Vista inclinada tipo mesa (como la cámara "Mesa 55°" de Overdrive)
+const GRADOS = 55;
+const ESCORZO = 0.62;
+const leerInclinada = () => {
+  try { return localStorage.getItem('vista55') === '1'; } catch { return false; }
+};
 
 export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, fondo, sinBallena, flotante, mesa, piezas, controlRef, dados, evento3d }: Props) {
   const fijo = modoFijo !== undefined && semillaFija !== undefined;
@@ -19,6 +25,7 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
   const modoLibre: Modo = forma === 'catan' ? (tam === 'p' ? 'cp' : 'cg') : tam;
   const [semillaLibre, setSemillaLibre] = useState(11);
   const [vista, setVista] = useState(INICIO);
+  const [inclinada, setInclinada] = useState(leerInclinada);
   // Vista 3D: ocultada temporalmente para centrarse en el 2D.
   // Para reactivarla, cambia a: const [vista3d, setVista3d] = useState(true);
   // y restaura el boton: {TRES_D_HABILITADO && <button ...>3D</button>}
@@ -41,6 +48,13 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
       return;
     }
     setVista((v) => ({ ...v, k: Math.min(4, Math.max(mesa ? 0.2 : 0.5, v.k * factor)) }));
+  };
+
+  const alternarInclinada = () => {
+    const nueva = !inclinada;
+    setInclinada(nueva);
+    setVista((v) => ({ ...v, x: 0, y: 0 }));
+    try { localStorage.setItem('vista55', nueva ? '1' : '0'); } catch { /* sin almacenamiento */ }
   };
 
   const centrar = () => {
@@ -77,7 +91,7 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
     }
     if (punteros.current.size === 1) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
-      setVista((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      setVista((v) => ({ ...v, x: v.x + dx, y: v.y + dy / (inclinada ? ESCORZO : 1) }));
     }
     punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (punteros.current.size === 2) {
@@ -102,6 +116,17 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
           <button onClick={() => zoom(0.8)}>−</button>
           <button onClick={centrar}>⟲</button>
           {mesa && !vista3d && <button onClick={verMesa} title="Ver toda la mesa">🗺</button>}
+          {!vista3d && (
+            <button
+              className={inclinada ? 'act' : ''}
+              style={{ fontSize: 13 }}
+              onClick={alternarInclinada}
+              title={inclinada ? 'Volver a la vista desde arriba' : 'Vista inclinada de 55°'}
+              aria-pressed={inclinada}
+            >
+              55°
+            </button>
+          )}
         </div>
       )}
       <div className={flotante ? 'barra oculta' : 'barra'}>
@@ -117,12 +142,13 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
         <button className="on" onClick={() => zoom(1.25)}>+</button>
         <button className="on" onClick={() => zoom(0.8)}>−</button>
         <button className="on" onClick={centrar}>Centrar</button>
+        {!vista3d && <button className="on" onClick={alternarInclinada}>{inclinada ? 'Vista desde arriba' : 'Vista 55°'}</button>}
         {!fijo && (
           <button className="on" onClick={() => setSemillaLibre(Math.floor(Math.random() * 2147483646) + 1)}>🎲 Mapa aleatorio</button>
         )}
       </div>
       <div
-        className="visor"
+        className={inclinada && !vista3d ? 'visor inclinado' : 'visor'}
         ref={visorRef}
         onPointerDown={vista3d ? undefined : alPresionar}
         onPointerMove={vista3d ? undefined : alMover}
@@ -148,7 +174,7 @@ export default function Juego({ modo: modoFijo, semilla: semillaFija, overlay, f
             className="tablero"
             ref={svgRef}
             viewBox="0 0 860 670"
-            style={{ overflow: 'visible', transform: `translate(${vista.x}px, ${vista.y}px) scale(${vista.k})` }}
+            style={{ overflow: 'visible', transform: `${inclinada ? `rotateX(${GRADOS}deg) ` : ''}translate(${vista.x}px, ${vista.y}px) scale(${vista.k})` }}
           >
             {fondo}
             <g dangerouslySetInnerHTML={{ __html: svg }} />

@@ -6,3 +6,6 @@ body { display: block; margin: 0; min-width: 0; background: #071d2b; }
 .barra button.on { opacity: 1; }
 .visor { flex: 1; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
 .tablero { width: 100%; max-width: 920px; height: auto; transform-origin: center; user-select: none; }
+/* Vista inclinada de 55° (mesa en perspectiva) */
+.visor.inclinado { perspective: 1000px; perspective-origin: 50% 30%; background: radial-gradient(ellipse at 50% 30%, #0f4766, #071d2b 78%); }
+.visor.inclinado .tablero { transform-origin: 50% 55%; will-change: transform; }

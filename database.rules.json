@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "salas": { ".read": "auth != null", ".write": "auth != null" },
+    "ranking": { ".read": "auth != null", ".write": "auth != null" },
+    "rankingMaquina": { ".read": "auth != null", ".write": "auth != null" },
+    "perfiles": {
+      ".read": "auth != null",
+      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+    }
+  }
+}

@@ -391,6 +391,13 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
   // Mano que se muestra en pantalla: durante la tirada se retiene hasta que llegan las cartas voladoras
   const retenerManoRef = useRef(false);
   if (tirada !== tiradaVista.current) retenerManoRef.current = true;
+  // Segundo poblado: los recursos llegan en el mismo cambio de Firebase; se retienen hasta que lleguen las cartas
+  const nPobladosPrevios = useRef(Object.keys(juego?.poblados ?? {}).length);
+  const nPobladosAhora = Object.keys(juego?.poblados ?? {}).length;
+  if (juego && juego.fase === 'colocacion' && juego.paso >= juego.orden.length && nPobladosAhora > nPobladosPrevios.current) {
+    retenerManoRef.current = true;
+  }
+  nPobladosPrevios.current = nPobladosAhora;
   const [manoVista, setManoVista] = useState<Recursos>(manoReal);
   useEffect(() => {
     if (!retenerManoRef.current) setManoVista(manoReal);
@@ -707,18 +714,23 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
     const nuevos = currVerts.filter((v) => !conocidosPoblados.current.has(v));
     conocidosPoblados.current = new Set(currVerts);
     prevPobladosLen.current = currVerts.length;
-    if (nuevos.length !== 1) return;
-    if (!(juego.fase === 'colocacion' && juego.paso >= juego.orden.length)) return;
+    const sinAnimacion = () => {
+      if (retenerManoRef.current && !animandoRoll.current) liberarMano();
+    };
+    if (nuevos.length !== 1) { sinAnimacion(); return; }
+    if (!(juego.fase === 'colocacion' && juego.paso >= juego.orden.length)) { sinAnimacion(); return; }
     const nuevoVertice = nuevos[0];
     const nuevaPieza = juego.poblados[nuevoVertice];
-    if (!nuevaPieza) return;
+    if (!nuevaPieza) { sinAnimacion(); return; }
         const mapa = mapaDe(partida.modo, partida.semilla);
         const vert = geo.vertices[nuevoVertice];
+        if (!vert || !vert.hexes) sinAnimacion();
         if (vert && vert.hexes) {
           const hexesAdyacentes = vert.hexes
             .map(([r, c]) => mapa.hexes.find((h) => h.r === r && h.c === c))
             .filter((h): h is NonNullable<typeof h> => !!h && h.tipo !== 'desert');
 
+          if (hexesAdyacentes.length === 0) sinAnimacion();
           if (hexesAdyacentes.length > 0) {
             pobladoPendienteRef.current = true;
             const hexIds = hexesAdyacentes.map((h) => h.r + ',' + h.c);
@@ -742,11 +754,17 @@ export default function Partida({ sala, uid, codigo, onSalir, onActualizar }: Pr
                     prod: { uid: nuevaPieza.uid, recurso: h.tipo }
                   });
 
+                  // Al llegar la carta: recién ahí sube el número
+                  if (nuevaPieza.uid === uid) setManoVista((m) => ({ ...m, [h.tipo]: (m[h.tipo as Recurso] ?? 0) + 1 }));
+                  setPopRecurso(h.tipo);
+                  window.setTimeout(() => setPopRecurso(null), 400);
+
                 });
                 await Promise.all(tareas.map((t) => t()));
               } finally {
                 animandoRoll.current = false;
                 pobladoPendienteRef.current = false;
+                liberarMano();
                 if (onActualizar) {
                   const snap = await get(ref(db, 'salas/' + codigo));
                   if (snap.exists()) {

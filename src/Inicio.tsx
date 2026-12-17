@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { COLORES, CONFIG_INICIAL, agregarBots, cambiarColor, crearSala, escucharRanking, escucharRegistroMaquina, escucharSala, existeJugador, guardarConfig, iniciarPartida, iniciarSesion, marcarListo, marcarPresencia, salirSala, unirseSala } from './salas';
+import { useEffect, useRef, useState } from 'react';
+import { COLORES, cerrarSesion, crearCuenta, entrarConCorreo, escucharSesion, guardarPerfil, leerPerfil, recuperarClave, textoError, CONFIG_INICIAL, agregarBots, cambiarColor, crearSala, escucharRanking, escucharRegistroMaquina, escucharSala, existeJugador, guardarConfig, iniciarPartida, marcarListo, marcarPresencia, salirSala, unirseSala } from './salas';
 import type { Config, RegistroMaquina, Sala } from './salas';
 import Juego from './Juego';
 import Partida from './Partida';
@@ -13,8 +13,14 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : 'Algo salió m
 export default function Inicio() {
   const [uid, setUid] = useState('');
   const [pantalla, setPantalla] = useState<Pantalla>('inicio');
-  const [nombre, setNombre] = useState(localStorage.getItem('nombre') ?? '');
-  const [color, setColor] = useState(localStorage.getItem('color') ?? '');
+  const [nombre, setNombre] = useState('');
+  const [color, setColor] = useState('');
+  const [sesion, setSesion] = useState<'cargando' | 'fuera' | 'perfil' | 'dentro'>('cargando');
+  const [modoCuenta, setModoCuenta] = useState<'entrar' | 'crear'>('entrar');
+  const [correo, setCorreo] = useState('');
+  const [clave, setClave] = useState('');
+  const [aviso, setAviso] = useState('');
+  const registrando = useRef(false);
   const [codigo, setCodigo] = useState(new URLSearchParams(window.location.search).get('sala') ?? '');
   const [sala, setSala] = useState<Sala | null>(null);
   const [error, setError] = useState('');
@@ -26,7 +32,31 @@ export default function Inicio() {
   const [editarPerfil, setEditarPerfil] = useState(false);
 
   useEffect(() => {
-    iniciarSesion().then((u) => setUid(u.uid)).catch((e) => setError(mensaje(e)));
+    return escucharSesion(async (u) => {
+      if (registrando.current) return;
+      if (!u) {
+        setUid('');
+        setSala(null);
+        setCodigo('');
+        setPantalla('inicio');
+        setSesion('fuera');
+        return;
+      }
+      setUid(u.uid);
+      try {
+        const p = await leerPerfil(u.uid);
+        if (p) {
+          setNombre(p.nombre);
+          setColor(p.color);
+          setSesion('dentro');
+        } else {
+          setSesion('perfil');
+        }
+      } catch (e) {
+        setError(textoError(e));
+        setSesion('perfil');
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -75,8 +105,6 @@ export default function Inicio() {
     return true;
   };
   const entrarASala = (c: string) => {
-    localStorage.setItem('nombre', nombre.trim());
-    localStorage.setItem('color', color);
     localStorage.setItem('sala', c);
     setCodigo(c);
     setSala(null);
@@ -125,10 +153,87 @@ export default function Inicio() {
     try {
       await cambiarColor(codigo, uid, id);
       setColor(id);
-      localStorage.setItem('color', id);
     } catch (e) {
       setError(mensaje(e));
     }
+  };
+  const datosPerfil = () => {
+    if (nombre.trim().length < 2) { setError('Escribe tu nombre (mínimo 2 letras)'); return null; }
+    if (!color) { setError('Elige tu color'); return null; }
+    return { nombre: nombre.trim(), color };
+  };
+  const entrarCuenta = async () => {
+    setError(''); setAviso('');
+    if (!correo.trim() || !clave) { setError('Escribe tu correo y tu clave'); return; }
+    setCargando(true);
+    try {
+      await entrarConCorreo(correo, clave);
+    } catch (e) {
+      setError(textoError(e));
+    }
+    setCargando(false);
+  };
+  const hacerCuenta = async () => {
+    setError(''); setAviso('');
+    if (!correo.trim() || clave.length < 6) { setError('Escribe tu correo y una clave de mínimo 6 caracteres'); return; }
+    const perfil = datosPerfil();
+    if (!perfil) return;
+    setCargando(true);
+    registrando.current = true;
+    let nuevo = '';
+    try {
+      const cred = await crearCuenta(correo, clave);
+      nuevo = cred.user.uid;
+      await guardarPerfil(nuevo, perfil);
+      setUid(nuevo);
+      setSesion('dentro');
+    } catch (e) {
+      setError(textoError(e));
+      if (nuevo) { setUid(nuevo); setSesion('perfil'); }
+    }
+    registrando.current = false;
+    setCargando(false);
+  };
+  const completarPerfil = async () => {
+    setError('');
+    const perfil = datosPerfil();
+    if (!perfil || !uid) return;
+    setCargando(true);
+    try {
+      await guardarPerfil(uid, perfil);
+      setSesion('dentro');
+    } catch (e) {
+      setError(textoError(e));
+    }
+    setCargando(false);
+  };
+  const guardarCambiosPerfil = async () => {
+    setError('');
+    const perfil = datosPerfil();
+    if (!perfil || !uid) return;
+    try {
+      await guardarPerfil(uid, perfil);
+      setEditarPerfil(false);
+    } catch (e) {
+      setError(textoError(e));
+    }
+  };
+  const olvideClave = async () => {
+    setError(''); setAviso('');
+    if (!correo.trim()) { setError('Escribe tu correo arriba y vuelve a tocar.'); return; }
+    try {
+      await recuperarClave(correo);
+      setAviso('Te enviamos un correo para cambiar la clave.');
+    } catch (e) {
+      setError(textoError(e));
+    }
+  };
+  const cerrar = async () => {
+    localStorage.removeItem('sala');
+    setNombre('');
+    setColor('');
+    setClave('');
+    await cerrarSesion();
   };
   const copiar = async () => {
     const enlace = window.location.origin + window.location.pathname + '?sala=' + codigo;
@@ -184,6 +289,84 @@ export default function Inicio() {
       </div>
     </div>
   ) : null;
+
+  if (sesion === 'cargando') {
+    return (
+      <div className="lobby">
+        <div className="caja"><h1>Islote Cachalote 🐋</h1><p>Conectando...</p></div>
+      </div>
+    );
+  }
+
+  if (sesion !== 'dentro') {
+    const perfilPaso = sesion === 'perfil';
+    const crear = modoCuenta === 'crear';
+    return (
+      <div className="lobby">
+        <form
+          className="caja"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void (perfilPaso ? completarPerfil() : crear ? hacerCuenta() : entrarCuenta());
+          }}
+        >
+          <h1>Islote Cachalote 🐋</h1>
+          <h2>{perfilPaso ? 'Completa tu perfil' : crear ? 'Crear cuenta' : 'Entrar'}</h2>
+          <p>
+            {perfilPaso
+              ? 'Elige tu nombre y tu color. Puedes cambiarlos después.'
+              : crear
+                ? 'Una sola vez: correo, clave, nombre y color. Después entras directo.'
+                : 'Entra con tu correo y tu clave. La sesión queda guardada en este dispositivo.'}
+          </p>
+          {!perfilPaso && (
+            <>
+              <input type="email" autoComplete="email" placeholder="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} />
+              <input
+                type="password"
+                autoComplete={crear ? 'new-password' : 'current-password'}
+                placeholder="Clave (mínimo 6 caracteres)"
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+              />
+            </>
+          )}
+          {(crear || perfilPaso) && (
+            <>
+              <input placeholder="Tu nombre" value={nombre} maxLength={14} autoComplete="nickname" onChange={(e) => setNombre(e.target.value)} />
+              <div className="colores">
+                {COLORES.map((c) => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    title={c.nombre}
+                    aria-label={c.nombre}
+                    className={color === c.id ? 'sel' : ''}
+                    style={{ background: c.hex }}
+                    onClick={() => setColor(c.id)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          {error && <div className="error">{error}</div>}
+          {aviso && <p>{aviso}</p>}
+          <button className="btn" type="submit" disabled={cargando}>
+            {perfilPaso ? 'Guardar y entrar' : crear ? 'Crear cuenta y entrar' : 'Entrar'}
+          </button>
+          {!perfilPaso && (
+            <button className="btn sec" type="button" onClick={() => { setModoCuenta(crear ? 'entrar' : 'crear'); setError(''); setAviso(''); }}>
+              {crear ? 'Ya tengo cuenta: entrar' : '¿Primera vez? Crear cuenta'}
+            </button>
+          )}
+          {!perfilPaso && !crear && (
+            <button className="btn sec" type="button" onClick={() => void olvideClave()}>Olvidé mi clave</button>
+          )}
+          {perfilPaso && <button className="btn sec" type="button" onClick={() => void cerrar()}>Salir</button>}
+        </form>
+      </div>
+    );
+  }
 
   if (pantalla === 'prueba') {
     return (
@@ -357,7 +540,7 @@ export default function Inicio() {
                 />
               ))}
             </div>
-            {nombre && color && <button className="btn sec" onClick={() => setEditarPerfil(false)}>Listo</button>}
+            {nombre && color && <button className="btn sec" onClick={() => void guardarCambiosPerfil()}>Guardar</button>}
           </>
         )}
         {error && <div className="error">{error}</div>}
@@ -373,6 +556,7 @@ export default function Inicio() {
         <h2>¿Eres el anfitrión?</h2>
         <button className="btn sec" disabled={cargando} onClick={crear}>Crear sala nueva</button>
         <button className="btn sec" onClick={() => setMostrarRanking(true)}>🏆 Ranking</button>
+        <button className="btn sec" onClick={() => void cerrar()}>Cerrar sesión</button>
         {modalRanking}
       </div>
     </div>
